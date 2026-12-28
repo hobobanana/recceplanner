@@ -1,0 +1,611 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Recce Planner</title>
+<meta name="description" content="Rally recce planner: list stages and transits, set times and breaks, and export your running order as CSV or PDF. Includes a speed, distance and time calculator.">
+<meta name="theme-color" content="#12302e">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Recce">
+<meta property="og:title" content="Recce Planner">
+<meta property="og:description" content="Plan rally recce stages, transits and breaks. Export to CSV or PDF.">
+<meta property="og:type" content="website">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{
+  box-sizing:border-box;
+  padding-top:env(safe-area-inset-top,0px);
+  padding-bottom:env(safe-area-inset-bottom,0px);
+  --bg:#e6eeea; --card:#f7faf8; --ink:#12302e; --muted:#5b7471; --line:#bdd0ca;
+  --accent:#e8590c; --accent-ink:#ffffff; --out:#d5e6df;
+  color-scheme:light;
+}
+@media (prefers-color-scheme:dark){
+  :root:not([data-theme="light"]){
+    --bg:#0e1d1c; --card:#152a28; --ink:#e4f0ec; --muted:#8fa9a5; --line:#2c4643;
+    --accent:#ff8a4c; --accent-ink:#1a0d03; --out:#1d3835; color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#0e1d1c; --card:#152a28; --ink:#e4f0ec; --muted:#8fa9a5; --line:#2c4643;
+  --accent:#ff8a4c; --accent-ink:#1a0d03; --out:#1d3835; color-scheme:dark;
+}
+*,*::before,*::after{box-sizing:inherit}
+html{height:100%}
+body{margin:0;min-height:100%;background:var(--bg);color:var(--ink);
+  font-family:"Bricolage Grotesque",system-ui,-apple-system,"Segoe UI",sans-serif;line-height:1.4}
+main{max-width:560px;margin:0 auto;padding:28px 18px 40px}
+h1{font-size:clamp(2rem,8vw,2.8rem);font-weight:800;letter-spacing:-.02em;line-height:1;margin:0 0 6px}
+.sub{color:var(--muted);margin:0 0 22px}
+.row{background:var(--card);border:2px solid var(--line);border-radius:14px;padding:14px 16px;margin-bottom:12px;transition:border-color .15s,background .15s}
+.row.solve{border-color:var(--accent);background:var(--card)}
+.head{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px}
+.head label.name{font-weight:800;font-size:1.15rem}
+.pick{display:flex;align-items:center;gap:8px;font-size:.9rem;color:var(--muted);cursor:pointer}
+.pick input{accent-color:var(--accent);width:18px;height:18px;margin:0}
+.fields{display:flex;gap:8px}
+input[type=number],select{font:inherit;color:var(--ink);background:var(--bg);border:1.5px solid var(--line);border-radius:10px;padding:10px 12px;min-width:0;width:100%}
+input[type=number]{font-size:1.25rem;font-weight:600;font-variant-numeric:tabular-nums}
+input[readonly]{background:var(--out);border-color:var(--accent);cursor:default}
+select{width:auto;flex:0 0 auto;font-weight:600}
+:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.time .fields>div{flex:1;display:flex;align-items:center;gap:6px}
+.time .fields span{color:var(--muted);font-size:.95rem}
+.result{background:var(--ink);color:var(--bg);border-radius:14px;padding:18px 18px 16px;margin-top:6px}
+.result p{margin:0}
+.big{font-size:clamp(1.4rem,6vw,1.9rem);font-weight:800;letter-spacing:-.01em;min-height:1.3em}
+.eq{margin-top:10px;font-size:.95rem;opacity:.8;display:flex;flex-wrap:wrap;gap:4px 16px}
+.err{color:#ffb4a0}
+.tools{display:flex;gap:10px;margin-top:12px}
+button{font:inherit;font-weight:600;border-radius:10px;padding:10px 14px;border:1.5px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer}
+button.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+[hidden]{display:none!important}
+.tabs{display:flex;gap:8px;margin-bottom:20px}
+.tabs button{flex:1}
+.tabs button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.set{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.set label{display:flex;flex-direction:column;gap:4px;font-size:.9rem;color:var(--muted);font-weight:600}
+.set .wide{grid-column:1/-1}
+.set input,.set select{width:100%;font-size:1.05rem;color:var(--ink)}
+input[type=time],input[type=text]{font:inherit;font-size:1.05rem;color:var(--ink);background:var(--bg);border:1.5px solid var(--line);border-radius:10px;padding:10px 12px;min-width:0;width:100%}
+.stage .head{margin-bottom:10px;gap:8px}
+.stage .head input{font-weight:800;font-size:1.1rem}
+.stage .acts{display:flex;gap:4px;flex:0 0 auto}
+.stage .acts button{padding:8px 11px;min-width:40px}
+.stage .two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.stage .two label{display:flex;flex-direction:column;gap:4px;font-size:.85rem;color:var(--muted);font-weight:600}
+.stage .calc{margin:10px 0 0;font-size:.92rem;color:var(--muted);font-variant-numeric:tabular-nums}
+textarea{width:100%;margin-top:12px;font:inherit;font-size:.9rem;color:var(--ink);background:var(--card);border:1.5px solid var(--line);border-radius:10px;padding:10px 12px;resize:vertical}
+.lib-item{display:flex;align-items:center;gap:12px;padding:12px 14px}
+.lib-item input[type=checkbox]{width:22px;height:22px;accent-color:var(--accent);flex:0 0 auto;margin:0}
+.lib-item .t{flex:1;min-width:0}
+.lib-item .t b{display:block;font-size:1.05rem}
+.lib-item .t span{color:var(--muted);font-size:.9rem;font-variant-numeric:tabular-nums}
+.stage .sv{margin-top:10px;padding:6px 10px;font-size:.85rem}
+.pair{margin-bottom:12px}
+.pair .stage{margin-bottom:6px}
+.pair .transit{margin:0 0 0 22px;background:transparent;border-style:dashed;padding:10px 14px}
+.transit .tl{margin:0 0 8px;font-weight:600;color:var(--muted);font-size:.95rem}
+.transit .two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.transit .two label{display:flex;flex-direction:column;gap:4px;font-size:.85rem;color:var(--muted);font-weight:600}
+.transit .calc{margin:8px 0 0;font-size:.92rem;color:var(--muted);font-variant-numeric:tabular-nums}
+.transit .calc:empty{display:none}
+.lib-item button{padding:8px 11px}
+.transit .lunch{display:flex;align-items:center;gap:8px;margin-top:10px;font-size:.9rem;color:var(--muted);font-weight:600;cursor:pointer}
+.transit .lunch input{width:18px;height:18px;accent-color:var(--accent);margin:0}
+.transit .bk label{display:flex;flex-direction:column;gap:4px;font-size:.85rem;color:var(--muted);font-weight:600;margin-top:8px}
+.tools{flex-wrap:wrap}
+.set textarea{margin-top:0;font-size:1.05rem}
+.fold{margin-bottom:10px}
+.fold>summary{font-weight:800;font-size:1.05rem;padding:8px 2px;cursor:pointer}
+.fact{display:flex;gap:8px;flex-wrap:wrap;margin:4px 0 10px}
+.fact button{padding:6px 10px;font-size:.85rem}
+.fact input{flex:1 1 140px}
+.transit .two .wide{grid-column:1/-1}
+</style>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+</head>
+<body>
+<main>
+  <nav class="tabs"><button type="button" id="tab-recce">Recce list</button><button type="button" id="tab-lib">Library</button><button type="button" id="tab-calc">Calculator</button></nav>
+  <div id="view-calc">
+  <h1>Speed, distance, time</h1>
+  <p class="sub">Choose what to solve for, then fill in the other two.</p>
+
+  <section class="row" id="row-d">
+    <div class="head"><label class="name" for="d-val">Distance</label>
+      <label class="pick"><input type="radio" name="solve" value="d"> Solve for this</label></div>
+    <div class="fields">
+      <input type="number" id="d-val" inputmode="decimal" step="any" min="0" placeholder="0">
+      <select id="d-unit" aria-label="Distance unit">
+        <option value="1000">km</option><option value="1609.344" selected>mi</option>
+        <option value="1852">nmi</option><option value="1">m</option><option value="0.3048">ft</option>
+      </select>
+    </div>
+  </section>
+
+  <section class="row" id="row-s">
+    <div class="head"><label class="name" for="s-val">Speed</label>
+      <label class="pick"><input type="radio" name="solve" value="s"> Solve for this</label></div>
+    <div class="fields">
+      <input type="number" id="s-val" inputmode="decimal" step="any" min="0" placeholder="0">
+      <select id="s-unit" aria-label="Speed unit">
+        <option value="0.277777778">km/h</option><option value="0.44704" selected>mph</option>
+        <option value="0.514444444">knots</option><option value="1">m/s</option>
+      </select>
+    </div>
+  </section>
+
+  <section class="row time" id="row-t">
+    <div class="head"><span class="name">Time</span>
+      <label class="pick"><input type="radio" name="solve" value="t" checked> Solve for this</label></div>
+    <div class="fields">
+      <div><input type="number" id="t-h" inputmode="decimal" step="any" min="0" placeholder="0" aria-label="Hours"><span>h</span></div>
+      <div><input type="number" id="t-m" inputmode="decimal" step="any" min="0" placeholder="0" aria-label="Minutes"><span>min</span></div>
+      <div><input type="number" id="t-s" inputmode="decimal" step="any" min="0" placeholder="0" aria-label="Seconds"><span>s</span></div>
+    </div>
+  </section>
+
+  <section class="result" aria-live="polite">
+    <p class="big" id="answer">Enter two values.</p>
+    <p class="eq" id="equiv"></p>
+  </section>
+
+  <div class="tools">
+    <button class="primary" id="swap" type="button">Swap speed unit pairs</button>
+    <button id="clear" type="button">Clear</button>
+  </div>
+</div>
+<div id="view-recce" hidden>
+  <h1>Recce planner</h1>
+  <p class="sub">List your stages and the transits between them to get recce times and a running order. Type a time as mm:ss in any time field to override the speed-based estimate.</p>
+  <section class="row">
+    <div class="set">
+      <label class="wide">Rally name<input type="text" id="r-name" autocomplete="off"></label>
+      <label class="wide">Rally description<textarea id="r-desc" rows="2"></textarea></label>
+    </div>
+  </section>
+  <section class="row">
+    <div class="set">
+      <label>Distance unit<select id="r-unit"><option value="mi">mi</option><option value="km">km</option></select></label>
+      <label>Start time<input type="time" id="r-start"></label>
+      <label>Recce speed on stages<input type="number" id="r-sspd" inputmode="decimal" step="any" min="0"></label>
+      <label>Transit speed<input type="number" id="r-lspd" inputmode="decimal" step="any" min="0"></label>
+      <label>Distance, start to first stage<input type="number" id="r-first" inputmode="decimal" step="any" min="0" placeholder="0"></label>
+      <label>Transit time (mm:ss)<input type="text" id="r-firstt" autocomplete="off"></label>
+      <label class="wide">Default break length (mm:ss)<input type="text" id="r-lunch" autocomplete="off" placeholder="45:00"></label>
+    </div>
+  </section>
+  <div id="stages"></div>
+  <div class="tools"><button class="primary" type="button" id="r-add">Add stage</button></div>
+  <section class="result" aria-live="polite" style="margin-top:14px">
+    <p class="big" id="r-total"></p>
+    <p class="eq" id="r-detail"></p>
+  </section>
+  <div class="tools"><button type="button" id="r-copy">Copy list</button><button type="button" id="r-csv">Export CSV</button><button type="button" id="r-pdf">Export PDF</button><button type="button" id="r-clear">Clear all</button></div>
+  <textarea id="r-text" readonly rows="8" aria-label="Recce list as text"></textarea>
+</div>
+<div id="view-lib" hidden>
+  <h1>Stage library</h1>
+  <p class="sub">Keep the stages you use often. Enter a distance, a time, or both, then tick stages to add them to your recce list.</p>
+  <section class="row">
+    <div class="set">
+      <label class="wide">Stage name<input type="text" id="l-n" autocomplete="off"></label>
+      <label>Distance<input type="number" id="l-d" inputmode="decimal" step="any" min="0" placeholder="0"></label>
+      <label>Time (mm:ss)<input type="text" id="l-t" autocomplete="off"></label>
+      <label class="wide">Folder<select id="l-f"></select></label>
+    </div>
+    <div class="tools"><button class="primary" type="button" id="l-add">Add to library</button></div>
+  </section>
+  <section class="row">
+    <div class="set"><label class="wide">New folder<input type="text" id="l-fn" autocomplete="off"></label></div>
+    <div class="tools"><button type="button" id="l-fadd">Create folder</button></div>
+  </section>
+  <div id="lib"></div>
+  <div class="tools"><button class="primary" type="button" id="l-pick">Add picked to recce list</button><button type="button" id="l-all">Select all</button><button type="button" id="l-clear">Clear library</button></div>
+</div>
+</main>
+
+<script>
+(function(){
+  var $ = function(id){return document.getElementById(id)};
+  var dV=$("d-val"), dU=$("d-unit"), sV=$("s-val"), sU=$("s-unit");
+  var tH=$("t-h"), tM=$("t-m"), tS=$("t-s");
+  var mode="t";
+
+  function num(el){ var v=parseFloat(el.value); return isFinite(v)&&v>=0 ? v : NaN; }
+  function fmt(x){
+    if(!isFinite(x)) return "–";
+    var n = Math.abs(x)>=100 ? x.toFixed(2) : Number(x.toPrecision(5)).toString();
+    return Number(n).toLocaleString(undefined,{maximumFractionDigits:4});
+  }
+  function plainFmt(x){ return String(Number(x.toPrecision(6))); }
+  function unitLabel(sel){ return sel.options[sel.selectedIndex].text; }
+  function timeText(T){
+    T=Math.round(T*100)/100;
+    var h=Math.floor(T/3600), m=Math.floor((T%3600)/60), s=Math.round((T-h*3600-m*60)*100)/100;
+    var out=[];
+    if(h) out.push(h+" h"); if(m) out.push(m+" min"); if(s||!out.length) out.push(s+" s");
+    return out.join(" ");
+  }
+
+  function setMode(m){
+    mode=m;
+    ["d","s","t"].forEach(function(k){ $("row-"+k).classList.toggle("solve",k===m); });
+    dV.readOnly = m==="d"; sV.readOnly = m==="s";
+    [tH,tM,tS].forEach(function(e){ e.readOnly = m==="t"; });
+    calc();
+  }
+
+  function calc(){
+    var ans=$("answer"), eq=$("equiv");
+    ans.classList.remove("err"); eq.textContent="";
+    var D=num(dV)*parseFloat(dU.value);
+    var S=num(sV)*parseFloat(sU.value);
+    var T=(num(tH)||0)*3600+(num(tM)||0)*60+(num(tS)||0);
+    var tHas = [tH,tM,tS].some(function(e){return e.value!==""});
+
+    if(mode==="d"){
+      if(isNaN(S)||!tHas){ return idle(); }
+      D=S*T; dV.value=plainFmt(D/parseFloat(dU.value));
+    } else if(mode==="s"){
+      if(isNaN(D)||!tHas){ return idle(); }
+      if(T<=0){ return problem("Time must be greater than zero."); }
+      S=D/T; sV.value=plainFmt(S/parseFloat(sU.value));
+    } else {
+      if(isNaN(D)||isNaN(S)){ return idle(); }
+      if(S<=0){ return problem("Speed must be greater than zero."); }
+      T=D/S;
+      var r=Math.round(T*100)/100, h=Math.floor(r/3600), m=Math.floor((r%3600)/60), s=Math.round((r-h*3600-m*60)*100)/100;
+      tH.value=h; tM.value=m; tS.value=s;
+    }
+
+    var line = fmt(D/parseFloat(dU.value))+" "+unitLabel(dU)+" at "+fmt(S/parseFloat(sU.value))+" "+unitLabel(sU)+" takes "+timeText(T);
+    ans.textContent = mode==="d" ? "Distance: "+fmt(D/parseFloat(dU.value))+" "+unitLabel(dU)
+                    : mode==="s" ? "Speed: "+fmt(S/parseFloat(sU.value))+" "+unitLabel(sU)
+                    : "Time: "+timeText(T);
+    var parts=[];
+    if(mode==="d"){ [["km",1000],["mi",1609.344],["nmi",1852]].forEach(function(u){parts.push(fmt(D/u[1])+" "+u[0])}); }
+    else if(mode==="s"){ [["km/h",0.277777778],["mph",0.44704],["knots",0.514444444],["m/s",1]].forEach(function(u){parts.push(fmt(S/u[1])+" "+u[0])}); }
+    else { parts.push(fmt(T/3600)+" hours"); parts.push(fmt(T/60)+" minutes"); parts.push(fmt(T)+" seconds"); }
+    eq.innerHTML=""; parts.forEach(function(p){ var s=document.createElement("span"); s.textContent=p; eq.appendChild(s); });
+  }
+  function idle(){
+    $("answer").textContent="Enter the other two values.";
+    if(mode==="d") dV.value=""; if(mode==="s") sV.value="";
+    if(mode==="t"){ tH.value=tM.value=tS.value=""; }
+  }
+  function problem(msg){ var a=$("answer"); a.textContent=msg; a.classList.add("err"); }
+
+  Array.prototype.forEach.call(document.querySelectorAll("input[name=solve]"),function(r){
+    r.addEventListener("change",function(){ setMode(r.value); });
+  });
+  [dV,sV,tH,tM,tS].forEach(function(e){ e.addEventListener("input",calc); });
+  [dU,sU].forEach(function(e){ e.addEventListener("change",calc); });
+
+  $("swap").textContent="Use metric pair";
+  $("swap").addEventListener("click",function(){
+    var metric = dU.value==="1000" && sU.value==="0.277777778";
+    dU.value = metric ? "1609.344" : "1000";
+    sU.value = metric ? "0.44704" : "0.277777778";
+    $("swap").textContent = metric ? "Use metric pair" : "Use imperial pair";
+    calc();
+  });
+  $("clear").addEventListener("click",function(){
+    [dV,sV,tH,tM,tS].forEach(function(e){e.value=""}); calc();
+  });
+  $("swap").textContent="Use metric pair";
+  setMode("t");
+})();
+</script>
+<script>
+(function(){
+  var $=function(id){return document.getElementById(id)};
+  var KEY="recce-planner-v1";
+  var st={unit:"mi",sspd:60,lspd:50,start:"08:00",first:"",rows:[{n:"",d:"",l:""}]};
+  try{var s=JSON.parse(localStorage.getItem(KEY)); if(s&&s.rows&&s.rows.length) st=s;}catch(e){}
+  function save(){try{localStorage.setItem(KEY,JSON.stringify(st))}catch(e){}}
+
+  function show(v){
+    $("view-calc").hidden=v!=="calc"; $("view-recce").hidden=v!=="recce"; $("view-lib").hidden=v!=="lib";
+    $("tab-calc").setAttribute("aria-pressed",v==="calc"); $("tab-lib").setAttribute("aria-pressed",v==="lib"); $("tab-recce").setAttribute("aria-pressed",v==="recce");
+  }
+  $("tab-calc").onclick=function(){show("calc")}; $("tab-lib").onclick=function(){show("lib")}; $("tab-recce").onclick=function(){show("recce")};
+
+  var bind=[["r-unit","unit"],["r-start","start"],["r-sspd","sspd"],["r-lspd","lspd"],["r-first","first"],["r-firstt","firstT"],["r-lunch","lunch"],["r-name","rallyName"],["r-desc","rallyDesc"]];
+  bind.forEach(function(b){
+    var el=$(b[0]); el.value=st[b[1]]===undefined?"":st[b[1]];
+    el.addEventListener("input",function(){st[b[1]]=el.value; save(); update();});
+  });
+
+  function p2(n){ return (n<10?"0":"")+n; }
+  function clock(m){ var s=Math.round(m*60); s=((s%86400)+86400)%86400; return p2(Math.floor(s/3600))+":"+p2(Math.floor(s%3600/60))+":"+p2(s%60); }
+  function mmss(m){ var s=Math.round(m*60); return Math.floor(s/60)+":"+p2(s%60); }
+  function pt(v){
+    if(v===undefined||v===null||String(v).trim()==="") return null;
+    v=String(v).trim();
+    if(v.indexOf(":")>-1){ var p=v.split(":").map(Number); if(p.some(isNaN)) return 0; return p.length>2? p[0]*60+p[1]+p[2]/60 : p[0]+(p[1]||0)/60; }
+    var n=parseFloat(v); return isFinite(n)&&n>=0? n:0;
+  }
+  function dur(m){ var s=Math.round(m*60), h=Math.floor(s/3600), mm=Math.floor(s%3600/60), ss=s%60, o=[]; if(h) o.push(h+" h"); if(mm) o.push(mm+" min"); if(ss||!o.length) o.push(ss+" s"); return o.join(" "); }
+  function nf(x){ return String(Math.round(x*100)/100); }
+  function startMin(){ var p=(st.start||"00:00").split(":"); return (+p[0]||0)*60+(+p[1]||0); }
+  function name(r,i){ return r.n && r.n.trim() ? r.n.trim() : "Stage "+(i+1); }
+
+  var calcEls=[], phEls=[];
+  function render(){
+    var box=$("stages"); box.innerHTML=""; calcEls=[]; phEls=[];
+    st.rows.forEach(function(r,i){
+      var last=i===st.rows.length-1;
+      var c=document.createElement("section"); c.className="pair";
+      c.innerHTML='<div class="row stage"><div class="head"><input type="text" class="f-n" placeholder="Stage '+(i+1)+' name" aria-label="Stage name"><div class="acts"><button type="button" class="up" aria-label="Move up">\u25B2</button><button type="button" class="dn" aria-label="Move down">\u25BC</button><button type="button" class="cl" aria-label="Clone stage">Clone</button><button type="button" class="rm" aria-label="Remove stage">\u2715</button></div></div>'+
+        '<div class="two"><label>Stage length<input type="number" class="f-d" inputmode="decimal" step="any" min="0" placeholder="0"></label><label>Stage time (mm:ss)<input type="text" class="f-st" autocomplete="off"></label></div><p class="calc"></p><button type="button" class="sv">Save to library</button></div>'+
+        '<div class="row transit"><p class="tl">'+(last?"Transit to finish":"Transit to next stage")+'</p><div class="two"><label>Distance<input type="number" class="f-l" inputmode="decimal" step="any" min="0" placeholder="0"></label><label>Time (mm:ss)<input type="text" class="f-lt" autocomplete="off"></label><label class="wide">Add minutes<input type="number" class="f-la" inputmode="decimal" step="any" min="0" placeholder="0"></label></div><p class="calc"></p><label class="lunch"><input type="checkbox" class="f-lb"> Break after this transit</label><div class="bk" hidden><label>Break length (mm:ss)<input type="text" class="f-bt" autocomplete="off"></label></div><p class="calc"></p></div>';
+      var n=c.querySelector(".f-n"), d=c.querySelector(".f-d"), l=c.querySelector(".f-l");
+      var sT=c.querySelector(".f-st"), lT=c.querySelector(".f-lt");
+      n.value=r.n; d.value=r.d; l.value=r.l; sT.value=r.st||""; lT.value=r.lt||"";
+      sT.oninput=function(){r.st=sT.value;save();update();};
+      var la=c.querySelector(".f-la"); la.value=r.la||""; la.oninput=function(){ r.la=la.value; save(); update(); };
+      lT.oninput=function(){r.lt=lT.value;save();update();};
+      n.oninput=function(){r.n=n.value;save();update();};
+      d.oninput=function(){r.d=d.value;save();update();};
+      l.oninput=function(){r.l=l.value;save();update();};
+      c.querySelector(".up").onclick=function(){ if(i>0){var t=st.rows[i-1];st.rows[i-1]=r;st.rows[i]=t;save();render();} };
+      c.querySelector(".dn").onclick=function(){ if(!last){var t=st.rows[i+1];st.rows[i+1]=r;st.rows[i]=t;save();render();} };
+      c.querySelector(".cl").onclick=function(){ var cp=JSON.parse(JSON.stringify(r)); cp.l=""; cp.lt=""; cp.la=""; cp.lb=false; cp.bt=""; st.rows.splice(i+1,0,cp); save(); render(); var ns=document.querySelectorAll(".f-n"); if(ns[i+1]) ns[i+1].focus(); };
+      c.querySelector(".rm").onclick=function(){ st.rows.splice(i,1); if(!st.rows.length) st.rows.push({n:"",d:"",l:""}); save(); render(); };
+      c.querySelector(".sv").onclick=function(){ var sb=c.querySelector(".sv"); addLib({n:name(r,i),d:r.d,t:r.st||""}); sb.textContent="Saved"; setTimeout(function(){sb.textContent="Save to library"},1200); };
+      box.appendChild(c); var lb=c.querySelector(".f-lb"), bt=c.querySelector(".f-bt"), bk=c.querySelector(".bk");
+      lb.checked=!!r.lb; bt.value=r.bt||""; bk.hidden=!r.lb;
+      bt.oninput=function(){ r.bt=bt.value; save(); update(); };
+      lb.onchange=function(){ r.lb=lb.checked; bk.hidden=!r.lb; save(); update(); };
+      calcEls.push({s:c.querySelectorAll(".calc")[0],l:c.querySelectorAll(".calc")[1],k:c.querySelectorAll(".calc")[2]}); phEls.push({s:sT,l:lT,b:bt});
+    });
+    update();
+  }
+
+  function update(){
+    var u=st.unit, ss=+st.sspd||0, ls=+st.lspd||0, t=startMin();
+    var first=+st.first||0, totS=0, totL=first, totSm=0, totLm=0, totLu=0, lines=[];
+    var fAuto=ls>0? first/ls*60:0;
+    var fm=pt(st.firstT); if(fm===null) fm=fAuto;
+    $("r-firstt").placeholder="auto "+mmss(fAuto);
+    exportRows=[]; if(first||fm) exportRows.push(["Transit","Start to first stage",first,fm,t,t+fm]);
+    t+=fm; totLm+=fm;
+    st.rows.forEach(function(r,i){
+      var d=+r.d||0, l=+r.l||0;
+      var sAuto=ss>0? d/ss*60:0, lAuto=ls>0? l/ls*60:0;
+      var sm=pt(r.st), lm=pt(r.lt); if(sm===null) sm=sAuto; if(lm===null) lm=lAuto;
+      var ex=parseFloat(r.la); if(isFinite(ex)&&ex>0) lm+=ex;
+      var a=t, b=t+sm;
+      phEls[i].s.placeholder="auto "+mmss(sAuto); phEls[i].l.placeholder="auto "+mmss(lAuto);
+      calcEls[i].s.textContent="Starts "+clock(a)+", ends "+clock(b)+". Stage "+dur(sm)+".";
+      calcEls[i].l.textContent=lm?"Leaves "+clock(b)+", arrives "+clock(b+lm)+". Transit "+dur(lm)+".":"";
+      lines.push(name(r,i)+": "+nf(d)+" "+u+", "+dur(sm)+", starts "+clock(a)+", ends "+clock(b));
+      exportRows.push(["Stage",name(r,i),d,sm,a,b]);
+      if(l||lm){ lines.push("  Transit: "+nf(l)+" "+u+", "+dur(lm)+", arrive "+clock(b+lm)); exportRows.push(["Transit",i<st.rows.length-1?"Transit to "+name(st.rows[i+1],i+1):"Transit to finish",l,lm,b,b+lm]); }
+      t=b+lm; totS+=d; totL+=l; totSm+=sm; totLm+=lm;
+      var lunchTxt="";
+      var dflt=pt(st.lunch); if(dflt===null) dflt=45; phEls[i].b.placeholder="default "+mmss(dflt);
+      if(r.lb){ var lu=pt(r.bt); if(lu===null) lu=dflt; lunchTxt="Break "+clock(t)+" to "+clock(t+lu)+" ("+dur(lu)+")."; lines.push("  Break: "+clock(t)+" to "+clock(t+lu)); exportRows.push(["Break","Break",0,lu,t,t+lu]); t+=lu; totLu+=lu; }
+      calcEls[i].k.textContent=lunchTxt;
+    });
+    var total=totS+totL, drive=totSm+totLm;
+    exportMeta={total:total,tot:drive+totLu,back:t,totS:totS,totL:totL,lu:totLu};
+    $("r-total").textContent=nf(total)+" "+u+" in "+dur(drive);
+    $("r-detail").innerHTML="";
+    ["Stages "+nf(totS)+" "+u,"Transits "+nf(totL)+" "+u,st.rows.length+" stage"+(st.rows.length===1?"":"s")].concat(totLu?["Break "+dur(totLu)]:[],["Back at "+clock(t)]).forEach(function(p){
+      var s=document.createElement("span"); s.textContent=p; $("r-detail").appendChild(s);
+    });
+    var head=(st.rallyName?st.rallyName:"Recce list")+"\n"+(st.rallyDesc?st.rallyDesc+"\n":"")+"Start "+(st.start||"")+"\n"+(first?"Start to first stage: "+nf(first)+" "+u+"\n":"");
+    $("r-text").value=head+lines.join("\n")+"\nTotal: "+nf(total)+" "+u+" (stages "+nf(totS)+", transits "+nf(totL)+"), "+dur(drive)+(totLu?", break "+dur(totLu):"")+", back at "+clock(t);
+  }
+
+  $("r-add").onclick=function(){
+    st.rows.push({n:"",d:"",l:""}); save(); render();
+    var all=document.querySelectorAll(".f-n"); all[all.length-1].focus();
+  };
+  $("r-copy").onclick=function(){
+    var b=$("r-copy"), ta=$("r-text");
+    function done(){ b.textContent="Copied"; setTimeout(function(){b.textContent="Copy list"},1500); }
+    ta.select();
+    try{ if(navigator.clipboard&&navigator.clipboard.writeText){ navigator.clipboard.writeText(ta.value).then(done,function(){ if(document.execCommand("copy")) done(); }); } else if(document.execCommand("copy")) done(); }catch(e){}
+  };
+  var armed=false;
+  $("r-clear").onclick=function(){
+    var b=$("r-clear");
+    if(!armed){ armed=true; b.textContent="Tap again to clear"; setTimeout(function(){armed=false;b.textContent="Clear all"},3000); return; }
+    armed=false; b.textContent="Clear all";
+    st.rows=[{n:"",d:"",l:""}]; st.first=""; st.firstT=""; $("r-first").value=""; $("r-firstt").value=""; save(); render();
+  };
+
+  var LK="recce-library-v1", lib=[], editIdx=-1;
+  try{var L=JSON.parse(localStorage.getItem(LK)); if(L&&L.length) lib=L;}catch(e){}
+  var LFK="recce-library-folders-v1", folders=[], closedF={}, folderEdit=null;
+  try{ var FL=JSON.parse(localStorage.getItem(LFK)); if(FL&&FL.length) folders=FL; }catch(e){}
+  lib.forEach(function(e){ if(e.f&&folders.indexOf(e.f)<0) folders.push(e.f); });
+  function saveLib(){ try{ localStorage.setItem(LK,JSON.stringify(lib)); localStorage.setItem(LFK,JSON.stringify(folders)); }catch(e){} }
+  function folderOpts(sel,val){
+    sel.innerHTML="";
+    var o0=document.createElement("option"); o0.value=""; o0.textContent="No folder"; sel.appendChild(o0);
+    folders.forEach(function(n){ var o=document.createElement("option"); o.value=n; o.textContent=n; sel.appendChild(o); });
+    sel.value=val; if(sel.value!==val) sel.value="";
+  }
+  function renameFolder(o,nw){
+    nw=nw.trim(); folderEdit=null;
+    if(nw&&nw!==o&&folders.indexOf(nw)<0){
+      folders[folders.indexOf(o)]=nw; lib.forEach(function(e){ if(e.f===o) e.f=nw; });
+      if(closedF[o]!==undefined){ closedF[nw]=closedF[o]; delete closedF[o]; }
+      saveLib();
+    }
+    renderLib();
+  }
+  function addLib(e){ lib.push(e); saveLib(); renderLib(); }
+  function renderLib(){
+    var box=$("lib"); box.innerHTML="";
+    folderOpts($("l-f"),$("l-f").value);
+    var groups={};
+    function mk(name){
+      var bodyEl=document.createElement("div"), d=bodyEl;
+      if(!(name===""&&!folders.length)){
+        d=document.createElement("details"); d.className="fold"; d.open=!closedF[name];
+        d.addEventListener("toggle",function(){ closedF[name]=!d.open; });
+        var cnt=lib.filter(function(e){ return (e.f||"")===name; }).length;
+        var s=document.createElement("summary"); s.textContent=(name||"No folder")+" ("+cnt+")"; d.appendChild(s);
+        if(name){
+          var a=document.createElement("div"); a.className="fact";
+          if(folderEdit===name){
+            a.innerHTML='<input type="text" class="rn" autocomplete="off"><button type="button" class="primary rs">Save</button><button type="button" class="rc">Cancel</button>';
+            var rn=a.querySelector(".rn"); rn.value=name;
+            a.querySelector(".rs").onclick=function(){ renameFolder(name,rn.value); };
+            a.querySelector(".rc").onclick=function(){ folderEdit=null; renderLib(); };
+          } else {
+            a.innerHTML='<button type="button" class="fp">Pick all</button><button type="button" class="fr">Rename</button><button type="button" class="fd">Delete folder</button>';
+            a.querySelector(".fp").onclick=function(){ var m=lib.filter(function(e){ return (e.f||"")===name; }); var all=m.length&&m.every(function(e){ return e.on; }); m.forEach(function(e){ e.on=!all; }); renderLib(); };
+            a.querySelector(".fr").onclick=function(){ folderEdit=name; renderLib(); };
+            a.querySelector(".fd").onclick=function(){ lib.forEach(function(e){ if(e.f===name) e.f=""; }); folders.splice(folders.indexOf(name),1); saveLib(); renderLib(); };
+          }
+          d.appendChild(a);
+        }
+        d.appendChild(bodyEl);
+      }
+      box.appendChild(d); groups[name]=bodyEl;
+    }
+    if(!folders.length||lib.some(function(e){ return !e.f; })) mk("");
+    folders.forEach(function(n){ mk(n); });
+    if(!lib.length){ var p=document.createElement("p"); p.className="sub"; p.textContent="No saved stages yet. Add one above, or use Save to library on a stage in your recce list."; box.appendChild(p); }
+    lib.forEach(function(e,i){
+      if(i===editIdx){
+        var f=document.createElement("div"); f.className="row";
+        f.innerHTML='<div class="set"><label class="wide">Stage name<input type="text" class="e-n" autocomplete="off"></label><label class="wide">Folder<select class="e-f"></select></label><label>Distance<input type="number" class="e-d" inputmode="decimal" step="any" min="0" placeholder="0"></label><label>Time (mm:ss)<input type="text" class="e-t" autocomplete="off"></label></div><div class="tools"><button type="button" class="primary e-s">Save changes</button><button type="button" class="e-c">Cancel</button></div>';
+        var en=f.querySelector(".e-n"), ed=f.querySelector(".e-d"), et=f.querySelector(".e-t"), ef=f.querySelector(".e-f"); folderOpts(ef,e.f||"");
+        en.value=e.n||""; ed.value=e.d||""; et.value=e.t||"";
+        f.querySelector(".e-s").onclick=function(){ e.n=en.value.trim(); e.d=ed.value; e.t=et.value.trim(); e.f=ef.value; editIdx=-1; saveLib(); renderLib(); };
+        f.querySelector(".e-c").onclick=function(){ editIdx=-1; renderLib(); };
+        groups[e.f||""].appendChild(f); return;
+      }
+      var c=document.createElement("div"); c.className="row lib-item";
+      var cb=document.createElement("input"); cb.type="checkbox"; cb.checked=!!e.on; cb.setAttribute("aria-label","Pick "+(e.n||"stage"));
+      cb.onchange=function(){ e.on=cb.checked; };
+      var t=document.createElement("div"); t.className="t";
+      var b=document.createElement("b"); b.textContent=e.n||"Unnamed stage";
+      var s=document.createElement("span"), bits=[], tm=pt(e.t);
+      if(+e.d) bits.push(nf(+e.d)+" "+st.unit); if(tm!==null) bits.push(mmss(tm));
+      s.textContent=bits.join(", ")||"No distance or time";
+      t.appendChild(b); t.appendChild(s);
+      var x=document.createElement("button"); x.type="button"; x.textContent="\u2715"; x.setAttribute("aria-label","Delete from library");
+      x.onclick=function(){ editIdx=-1; lib.splice(i,1); saveLib(); renderLib(); };
+      var eb=document.createElement("button"); eb.type="button"; eb.textContent="Edit"; eb.setAttribute("aria-label","Edit "+(e.n||"stage")); eb.onclick=function(){ editIdx=i; renderLib(); };
+      c.appendChild(cb); c.appendChild(t); c.appendChild(eb); c.appendChild(x); groups[e.f||""].appendChild(c);
+    });
+  }
+  $("l-add").onclick=function(){
+    var n=$("l-n").value.trim(), d=$("l-d").value, t=$("l-t").value.trim();
+    if(!n&&!d&&!t) return;
+    addLib({n:n,d:d,t:t,f:$("l-f").value}); $("l-n").value=""; $("l-d").value=""; $("l-t").value=""; $("l-n").focus();
+  };
+  $("l-fadd").onclick=function(){
+    var n=$("l-fn").value.trim(); if(!n||folders.indexOf(n)>-1) return;
+    folders.push(n); saveLib(); $("l-fn").value=""; renderLib(); $("l-f").value=n;
+  };
+  var larmed=false;
+  $("l-clear").onclick=function(){
+    var b=$("l-clear");
+    if(!lib.length) return;
+    if(!larmed){ larmed=true; b.textContent="Tap again to clear"; setTimeout(function(){ larmed=false; b.textContent="Clear library"; },3000); return; }
+    larmed=false; b.textContent="Clear library"; lib=[]; folders=[]; editIdx=-1; folderEdit=null; saveLib(); renderLib();
+  };
+  $("l-all").onclick=function(){ var all=lib.length&&lib.every(function(e){return e.on}); lib.forEach(function(e){e.on=!all}); renderLib(); };
+  $("l-pick").onclick=function(){
+    var picked=lib.filter(function(e){return e.on}); if(!picked.length) return;
+    var r0=st.rows[0];
+    if(st.rows.length===1&&!r0.n&&!r0.d&&!r0.l&&!r0.st&&!r0.lt) st.rows=[];
+    picked.forEach(function(e){ st.rows.push({n:e.n,d:e.d,l:"",st:e.t||"",lt:""}); e.on=false; });
+    save(); saveLib(); renderLib(); render(); show("recce");
+  };
+  var exportRows=[], exportMeta={};
+  function csvCell(v){ v=String(v); return v.search(/[",\n\r]/)>-1? '"'+v.replace(/"/g,'""')+'"' : v; }
+  function buildCsv(){
+    var u=st.unit, out=[];
+    if(st.rallyName||st.rallyDesc){ out.push(["Rally",st.rallyName||""]); out.push(["Description",st.rallyDesc||""]); out.push([]); }
+    out.push(["Order","Type","Name","Distance ("+u+")","Time (mm:ss)","Start","End"]);
+    exportRows.forEach(function(r,i){ out.push([i+1,r[0],r[1],r[2]?nf(r[2]):"",mmss(r[3]),clock(r[4]),clock(r[5])]); });
+    out.push(["","Total","",nf(exportMeta.total||0),mmss(exportMeta.tot||0),clock(startMin()),clock(exportMeta.back||0)]);
+    return "\ufeff"+out.map(function(r){ return r.map(csvCell).join(","); }).join("\r\n")+"\r\n";
+  }
+  function buildPdf(){
+    var J=window.jspdf&&window.jspdf.jsPDF; if(!J) return null;
+    var doc=new J({unit:"pt",format:"a4"}), H=doc.internal.pageSize.getHeight(), M=40, y=M, u=st.unit;
+    var X={type:M,name:100,dist:350,time:420,start:490,end:555};
+    function head(){
+      doc.setFont("helvetica","bold"); doc.setFontSize(9); doc.setTextColor(0);
+      doc.text("Type",X.type,y); doc.text("Name",X.name,y);
+      doc.text("Distance ("+u+")",X.dist,y,{align:"right"}); doc.text("Time",X.time,y,{align:"right"});
+      doc.text("Start",X.start,y,{align:"right"}); doc.text("End",X.end,y,{align:"right"});
+      y+=5; doc.setDrawColor(150); doc.line(M,y,X.end,y); y+=14;
+    }
+    doc.setFont("helvetica","bold"); doc.setFontSize(18); doc.setTextColor(0); doc.text(doc.splitTextToSize(st.rallyName||"Recce list",515)[0],M,y); y+=18;
+    if(st.rallyDesc){ doc.setFont("helvetica","normal"); doc.setFontSize(10); doc.setTextColor(60); var dsc=doc.splitTextToSize(st.rallyDesc,515); doc.text(dsc,M,y); y+=dsc.length*13+4; }
+    doc.setFont("helvetica","normal"); doc.setFontSize(10); doc.setTextColor(80);
+    doc.text("Start "+(st.start||"")+", stage speed "+(st.sspd||"-")+" "+u+"/h, transit speed "+(st.lspd||"-")+" "+u+"/h",M,y); y+=24;
+    head();
+    exportRows.forEach(function(r){
+      if(y>H-60){ doc.addPage(); y=M; head(); }
+      var tr=r[0]!=="Stage";
+      var col=r[0]==="Stage"?[219,234,254]:r[0]==="Transit"?[255,229,204]:[213,240,218];
+      doc.setFillColor(col[0],col[1],col[2]); doc.rect(M-4,y-11,X.end-M+8,15,"F");
+      doc.setFont("helvetica",tr?"normal":"bold"); doc.setFontSize(10); doc.setTextColor(tr?90:0);
+      doc.text(r[0],X.type,y);
+      doc.text(doc.splitTextToSize(r[1],X.dist-X.name-70)[0]||"",X.name+(tr?8:0),y);
+      doc.text(r[2]?nf(r[2]):"",X.dist,y,{align:"right"}); doc.text(mmss(r[3]),X.time,y,{align:"right"});
+      doc.text(clock(r[4]),X.start,y,{align:"right"}); doc.text(clock(r[5]),X.end,y,{align:"right"});
+      y+=16;
+    });
+    if(y>H-80){ doc.addPage(); y=M; }
+    y+=4; doc.setDrawColor(150); doc.line(M,y,X.end,y); y+=16;
+    doc.setFont("helvetica","bold"); doc.setFontSize(10); doc.setTextColor(0);
+    doc.text("Total",X.type,y); doc.text(nf(exportMeta.total||0),X.dist,y,{align:"right"}); doc.text(mmss(exportMeta.tot||0),X.time,y,{align:"right"});
+    doc.text(clock(startMin()),X.start,y,{align:"right"}); doc.text(clock(exportMeta.back||0),X.end,y,{align:"right"});
+    y+=16; doc.setFont("helvetica","normal"); doc.setFontSize(9); doc.setTextColor(80);
+    doc.text("Stages "+nf(exportMeta.totS||0)+" "+u+", transits "+nf(exportMeta.totL||0)+" "+u+(exportMeta.lu?", breaks "+dur(exportMeta.lu):""),M,y);
+    return doc.output("arraybuffer");
+  }
+  var standalone=!(window.claude&&window.claude.use);
+  function blobDownload(fname,data){
+    var type=/\.pdf$/.test(fname)?"application/pdf":"text/csv;charset=utf-8";
+    var url=URL.createObjectURL(new Blob([data],{type:type}));
+    var a=document.createElement("a"); a.href=url; a.download=fname; document.body.appendChild(a); a.click();
+    setTimeout(function(){ document.body.removeChild(a); URL.revokeObjectURL(url); },1000);
+  }
+  var dl=null, dlTried=false;
+  function getDl(){
+    if(dlTried) return Promise.resolve(dl); dlTried=true;
+    var p=(window.claude&&window.claude.use)? window.claude.use("downloads") : Promise.resolve(null);
+    return Promise.resolve(p).then(function(d){ dl=d; return d; },function(){ return null; });
+  }
+  function flash(b,txt,orig){ b.textContent=txt; setTimeout(function(){ b.textContent=orig; },2000); }
+  function doExport(b,fname,data,orig){
+    getDl().then(function(d){
+      if(!d){ if(standalone){ blobDownload(fname,data); flash(b,"Saved",orig); } else flash(b,"Not available here",orig); return; }
+      d.save({filename:fname,data:data}).then(function(){ flash(b,"Saved",orig); },function(e){ if(e&&e.code==="declined") return; flash(b,"Could not save",orig); });
+    });
+  }
+  $("r-csv").onclick=function(){ doExport(this,"recce-list.csv",buildCsv(),"Export CSV"); };
+  $("r-pdf").onclick=function(){ var b=this, buf=buildPdf(); if(!buf){ flash(b,"PDF tool not loaded","Export PDF"); return; } doExport(b,"recce-list.pdf",buf,"Export PDF"); };
+  renderLib(); show("recce"); render();
+  getDl().then(function(d){ if(!d&&!standalone){ $("r-csv").hidden=true; $("r-pdf").hidden=true; } });
+})();
+</script>
+<script>
+if("serviceWorker" in navigator && location.protocol.indexOf("http")===0){
+  window.addEventListener("load",function(){ navigator.serviceWorker.register("sw.js").catch(function(){}); });
+}
+</script>
+</body>
+</html>
